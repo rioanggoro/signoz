@@ -8,6 +8,9 @@ export interface InviteMemberRow {
 
 export interface InviteResult {
 	email: string;
+	name?: string;
+	domain?: string;
+	inviteLink?: string;
 	success: boolean;
 	error?: string;
 }
@@ -44,6 +47,11 @@ export interface UseInviteMembersReturn {
 	successResults: InviteResult[];
 	canSubmit: boolean;
 	invalidEmailsList: string[];
+
+	parsedNames: Record<string, string>;
+	setParsedNames: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+	parsedDomains: Record<string, string>;
+	setParsedDomains: React.Dispatch<React.SetStateAction<Record<string, string>>>;
 }
 
 export interface InviteMembersProps {

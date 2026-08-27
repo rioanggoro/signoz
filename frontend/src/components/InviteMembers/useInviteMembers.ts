@@ -2,9 +2,12 @@ import { useCallback, useMemo, useState } from 'react';
 import { AxiosError } from 'axios';
 import { convertToApiError } from 'api/ErrorResponseHandlerForGeneratedAPIs';
 import { RenderErrorResponseDTO } from 'api/generated/services/sigNoz.schemas';
-import { createUser } from 'api/generated/services/users';
+import {
+	createUser,
+	getResetPasswordToken,
+} from 'api/generated/services/users';
 import { EMAIL_REGEX } from 'utils/app';
-import { getBaseUrl } from 'utils/basePath';
+import { getBaseUrl, getAbsoluteUrl } from 'utils/basePath';
 import {
 	InviteResult,
 	UseInviteMembersOptions,
@@ -25,6 +28,10 @@ export function useInviteMembers(
 	const [inviteResults, setInviteResults] = useState<InviteResult[] | null>(
 		null,
 	);
+
+	// States for Excel data mapping
+	const [parsedNames, setParsedNames] = useState<Record<string, string>>({});
+	const [parsedDomains, setParsedDomains] = useState<Record<string, string>>({});
 
 	const parsedEmails = useMemo(() => {
 		return emailsText
@@ -63,6 +70,8 @@ export function useInviteMembers(
 		setHasInvalidRoles(false);
 		setInvalidEmailsList([]);
 		setInviteResults(null);
+		setParsedNames({});
+		setParsedDomains({});
 	}, []);
 
 	const submit = useCallback(async (): Promise<InviteResult[]> => {
@@ -76,19 +85,53 @@ export function useInviteMembers(
 
 		const results: InviteResult[] = [];
 
-		// Create users concurrently using Promise.all
 		const invitePromises = emailsToInvite.map(async (email) => {
+			const targetEmail = email.toLowerCase();
+			const mappedName = parsedNames[targetEmail] || '';
+			const mappedDomain = parsedDomains[targetEmail] || '';
+
 			try {
-				await createUser({
-					email: email.toLowerCase(),
+				// 1. Create the user
+				const createResponse = await createUser({
+					email: targetEmail,
 					frontendBaseUrl: getBaseUrl(),
 					userRoles: globalRoleIds.map((id) => ({ id })),
 				});
-				results.push({ email, success: true });
+
+				const createdUserId = createResponse?.data?.id;
+				let inviteLink = '';
+
+				// 2. Fetch the password reset token
+				if (createdUserId) {
+					try {
+						const tokenResponse = await getResetPasswordToken({ id: createdUserId });
+						const token = tokenResponse?.data?.token;
+						if (token) {
+							inviteLink = getAbsoluteUrl(`/password-reset?token=${token}`);
+						}
+					} catch (tokenErr) {
+						// Fallback if token fetch fails
+						console.error(
+							'Failed to generate reset token for user',
+							createdUserId,
+							tokenErr,
+						);
+					}
+				}
+
+				results.push({
+					email,
+					name: mappedName,
+					domain: mappedDomain,
+					inviteLink,
+					success: true,
+				});
 			} catch (err) {
 				const apiErr = convertToApiError(err as AxiosError<RenderErrorResponseDTO>);
 				results.push({
 					email,
+					name: mappedName,
+					domain: mappedDomain,
 					success: false,
 					error: apiErr?.getErrorMessage() ?? 'Unknown error',
 				});
@@ -122,6 +165,8 @@ export function useInviteMembers(
 		validateInputs,
 		parsedEmails,
 		globalRoleIds,
+		parsedNames,
+		parsedDomains,
 		onSuccess,
 		onPartialSuccess,
 		onAllFailed,
@@ -147,5 +192,9 @@ export function useInviteMembers(
 		successResults,
 		canSubmit,
 		invalidEmailsList,
+		parsedNames,
+		setParsedNames,
+		parsedDomains,
+		setParsedDomains,
 	};
 }

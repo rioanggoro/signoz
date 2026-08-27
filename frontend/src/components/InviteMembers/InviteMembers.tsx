@@ -1,7 +1,5 @@
-import { CircleAlert, Plus, Trash2 } from '@signozhq/icons';
-import { Button } from '@signozhq/ui/button';
+import { CircleAlert } from '@signozhq/icons';
 import { Callout } from '@signozhq/ui/callout';
-import { Input } from '@signozhq/ui/input';
 import { Typography } from '@signozhq/ui/typography';
 import cx from 'classnames';
 import RolesSelect from 'components/RolesSelect/RolesSelect';
@@ -12,48 +10,40 @@ import { useInviteMembers } from './useInviteMembers';
 
 function InviteMembers({
 	className,
-	initialRowCount = 3,
-	minRows = 1,
-	emailPlaceholder = 'e.g. john@signoz.io',
+	emailPlaceholder = 'e.g. john@signoz.io, alice@signoz.io',
 	showHeader = true,
-	showAddButton = true,
 	onSuccess,
 	onPartialSuccess,
 	onAllFailed,
 	renderFooter,
 }: InviteMembersProps): JSX.Element {
 	const {
-		rows,
-		emailValidity,
+		emailsText,
+		setEmailsText,
+		globalRoleIds,
+		setGlobalRoleIds,
 		hasInvalidEmails,
 		hasInvalidRoles,
 		isSubmitting,
 		inviteResults,
-		addRow,
-		removeRow,
-		updateEmail,
-		updateRole,
 		reset,
 		submit,
-		touchedRows,
 		failedResults,
 		successResults,
+		canSubmit,
+		invalidEmailsList,
 	} = useInviteMembers({
-		initialRowCount,
 		onSuccess,
 		onPartialSuccess,
 		onAllFailed,
 	});
-
-	const canSubmit = !isSubmitting && touchedRows.length > 0;
-	const canRemoveRow = rows.length > minRows;
 
 	const getValidationErrorMessage = (): string => {
 		if (hasInvalidEmails && hasInvalidRoles) {
 			return 'Please enter valid emails and select roles for team members';
 		}
 		if (hasInvalidEmails) {
-			return 'Please enter valid emails for team members';
+			return `Please enter valid emails. Invalid emails: ${invalidEmailsList.join(', ')}`;
 		}
 		return 'Please select roles for team members';
 	};
@@ -67,85 +57,58 @@ function InviteMembers({
 		<div className={cx(styles.inviteMembers, className)}>
 			<div className={styles.table}>
 				{showHeader && (
-					<div className={styles.header}>
-						<Typography.Text
-							size="base"
-							weight="semibold"
-							className={styles.headerCellEmail}
-						>
-							Email address
+					<div style={{ marginBottom: '8px' }}>
+						<Typography.Text size="base" weight="semibold">
+							Email Addresses
 						</Typography.Text>
-						<Typography.Text
-							size="base"
-							weight="semibold"
-							className={styles.headerCellRole}
+						<p
+							style={{
+								color: 'var(--l3-foreground)',
+								fontSize: '12px',
+								marginTop: '2px',
+								marginBottom: '8px',
+							}}
 						>
-							Roles
-						</Typography.Text>
-						<div className={styles.headerCellAction} />
+							Enter multiple email addresses separated by commas, semicolons, or new
+							lines.
+						</p>
 					</div>
 				)}
 
-				<div className={styles.rows}>
-					{rows.map((row) => (
-						<div key={row.id} className={styles.row}>
-							<div className={styles.cellEmail}>
-								<Input
-									type="email"
-									placeholder={emailPlaceholder}
-									value={row.email}
-									onChange={(e): void => updateEmail(row.id, e.target.value)}
-									name={`invite-email-${row.id}`}
-									autoComplete="email"
-									data-testid={`invite-email-${row.id}`}
-								/>
-								{emailValidity[row.id] === false && row.email.trim() !== '' && (
-									<Typography.Text size="small" className={styles.errorText}>
-										Invalid email address
-									</Typography.Text>
-								)}
-							</div>
+				<textarea
+					rows={6}
+					placeholder={emailPlaceholder}
+					value={emailsText}
+					onChange={(e): void => setEmailsText(e.target.value)}
+					name="invite-emails-textarea"
+					data-testid="invite-emails-textarea"
+					style={{
+						width: '100%',
+						padding: '10px',
+						borderRadius: '4px',
+						backgroundColor: 'var(--l2-background, #141416)',
+						color: 'var(--l1-foreground, #ffffff)',
+						border: '1px solid var(--border-color, #27282e)',
+						fontFamily: 'inherit',
+						resize: 'vertical',
+					}}
+				/>
 
-							<div className={styles.cellRole}>
-								<RolesSelect
-									mode="multiple"
-									value={row.roleIds}
-									onChange={(roleIds): void => updateRole(row.id, roleIds)}
-									placeholder="Select roles"
-									id={`invite-role-${row.id}`}
-								/>
-							</div>
-
-							<div className={styles.cellAction}>
-								{canRemoveRow && (
-									<Button
-										variant="ghost"
-										color="destructive"
-										onClick={(): void => removeRow(row.id)}
-										aria-label="Remove row"
-										data-testid={`invite-remove-${row.id}`}
-									>
-										<Trash2 size={12} />
-									</Button>
-								)}
-							</div>
-						</div>
-					))}
+				<div style={{ marginTop: '16px', marginBottom: '8px' }}>
+					<Typography.Text size="base" weight="semibold">
+						Select Roles for these members
+					</Typography.Text>
 				</div>
 
-				{showAddButton && (
-					<div className={styles.addRow}>
-						<Button
-							variant="dashed"
-							color="secondary"
-							prefix={<Plus size={12} />}
-							onClick={addRow}
-							data-testid="invite-add-row"
-						>
-							Add another
-						</Button>
-					</div>
-				)}
+				<div style={{ width: '100%' }}>
+					<RolesSelect
+						mode="multiple"
+						value={globalRoleIds}
+						onChange={(roleIds): void => setGlobalRoleIds(roleIds)}
+						placeholder="Select roles for all listed users"
+						id="invite-roles-global"
+					/>
+				</div>
 			</div>
 
 			{hasValidationErrors && (
@@ -211,7 +174,7 @@ function InviteMembers({
 				reset,
 				canSubmit,
 				isSubmitting,
-				touchedCount: touchedRows.length,
+				touchedCount: emailsText.trim() ? 1 : 0,
 			})}
 		</div>
 	);

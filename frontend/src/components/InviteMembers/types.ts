@@ -28,24 +28,22 @@ export interface UseInviteMembersOptions {
 }
 
 export interface UseInviteMembersReturn {
-	rows: InviteMemberRow[];
-	emailValidity: Record<string, boolean>;
+	emailsText: string;
+	setEmailsText: (text: string) => void;
+	globalRoleIds: string[];
+	setGlobalRoleIds: (roleIds: string[]) => void;
 	hasInvalidEmails: boolean;
 	hasInvalidRoles: boolean;
 	isSubmitting: boolean;
 	inviteResults: InviteResult[] | null;
 
-	addRow: () => void;
-	removeRow: (id: string) => void;
-	updateEmail: (id: string, email: string) => void;
-	updateRole: (id: string, roleIds: string[]) => void;
 	reset: () => void;
 	submit: () => Promise<InviteResult[]>;
 
-	touchedRows: InviteMemberRow[];
 	failedResults: InviteResult[];
 	successResults: InviteResult[];
 	canSubmit: boolean;
+	invalidEmailsList: string[];
 }
 
 export interface InviteMembersProps {
